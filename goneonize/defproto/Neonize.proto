@@ -405,6 +405,7 @@ message Blocklist {
     optional AddressingMode AddressingMode = 3;
     repeated BlocklistItem Items = 4;
 }
+
 message Reaction {
     required string type = 1;
     required int64 count = 2;

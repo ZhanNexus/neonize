@@ -337,8 +337,11 @@ func EncodeEventTypesMessage(message *events.Message) *defproto.Message {
 	if message.Message != nil {
 		model.Message = message.Message
 	}
-	if message.AdditionalNodes != nil {
-	    model.AdditionalNodes = message.AdditionalNodes
+	if len(message.AdditionalNodes) > 0 {
+		model.AdditionalNodes = make([]*defproto.Node, len(message.AdditionalNodes))
+		for i, n := range message.AdditionalNodes {
+			model.AdditionalNodes[i] = EncodeNode(&n)
+		}
 	}
 	return model
 }
@@ -511,7 +514,8 @@ func EncodeBlocklist(blocklist *types.Blocklist) *defproto.Blocklist {
 			PN:     EncodeJidProto(item.PN),
 			Active: proto.Bool(item.Active),
 		})
-	}
+    }
+
 	return &defproto.Blocklist{
 		DHash:          &blocklist.DHash,
 		JIDs:           JIDs,
@@ -519,6 +523,7 @@ func EncodeBlocklist(blocklist *types.Blocklist) *defproto.Blocklist {
 		Items:          items,
 	}
 }
+
 
 func EncodeNewsletterMessage(message *types.NewsletterMessage) *defproto.NewsletterMessage {
 	if message == nil {
