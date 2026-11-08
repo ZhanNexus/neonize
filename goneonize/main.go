@@ -15,14 +15,17 @@ import (
 	"context"
 	cryptorand "crypto/rand"
 	"sync"
-	// "crypto/sha256"
-	// "encoding/hex"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/binary"
+  "math/rand"
 	"fmt"
 	"os"
 	"strings"
 	"time"
 	"unsafe"
 
+    "go.mau.fi/util/random"
 	"github.com/krypton-byte/neonize/defproto"
 	"github.com/krypton-byte/neonize/utils"
 	_ "github.com/mattn/go-sqlite3"
@@ -667,10 +670,16 @@ func TestStruct() *C.struct_BytesReturn {
 }
 
 //export SendMessage
-func SendMessage(id *C.char, JIDByte *C.uchar, JIDSize C.int, messageByte *C.uchar, messageSize C.int, extraByte *C.uchar, extraSize C.int,) *C.struct_BytesReturn {
-	client := clientFor(C.GoString(id))
+func SendMessage(
+	id *C.char,
+	JIDByte *C.uchar, JIDSize C.int,
+	messageByte *C.uchar, messageSize C.int,
+	extraByte *C.uchar, extraSize C.int,
+) *C.struct_BytesReturn {
+
+	client := clients[C.GoString(id)]
 	return_ := defproto.SendMessageReturnFunction{}
-	
+
 	// decode JID
 	var neonize_jid defproto.JID
 	err := proto.Unmarshal(jid, &neonize_jid)
@@ -678,18 +687,18 @@ func SendMessage(id *C.char, JIDByte *C.uchar, JIDSize C.int, messageByte *C.uch
 		return_.Error = proto.String(err.Error())
 		return ProtoReturnV3(&return_)
 	}
-	jid := getByteByAddr(JIDByte, JIDSize)
-	
-	// decode message
-	message_bytes := getByteByAddr(messageByte, messageSize)
+	jid := utils.DecodeJidProto(&neonizeJID)
+
+	// ===== Decode Message =====
+	msgBytes := getByteByAddr(messageByte, messageSize)
 	var message waE2E.Message
 	err_message := proto.Unmarshal(message_bytes, &message)
 	if err_message != nil {
 		return_.Error = proto.String(err_message.Error())
 		return ProtoReturnV3(&return_)
 	}
-	
-	// Extra Params
+
+	// ===== Extra Params =====
 	var protoExtra *whatsmeow.SendRequestExtra
 	if extraByte != nil && extraSize > 0 {
 		extraBytes := getByteByAddr(extraByte, extraSize)
@@ -703,6 +712,7 @@ func SendMessage(id *C.char, JIDByte *C.uchar, JIDSize C.int, messageByte *C.uch
 	// ===== bypass =====
 	bypassExtra := Bypass(client, jid, &message)
 
+	// ===== Merge bypass and extra params =====
 	finalExtra := bypassExtra 
 	if protoExtra != nil {
 		if protoExtra.ID != "" {
@@ -738,12 +748,19 @@ func SendMessage(id *C.char, JIDByte *C.uchar, JIDSize C.int, messageByte *C.uch
 		}
 	}
 
-	sendresponse, err := client.SendMessage(context.Background(), utils.DecodeJidProto(&neonize_jid), &message, finalExtra)
+	// ===== SendResponse =====
+	sendResponse, err := client.SendMessage(
+		context.Background(),
+		jid,
+		&message,
+		finalExtra,
+	)
 	if err != nil {
 		return_.Error = proto.String(err.Error())
 		return ProtoReturnV3(&return_)
 	}
-	return_.SendResponse = utils.EncodeSendResponse(sendresponse)
+
+	return_.SendResponse = utils.EncodeSendResponse(sendResponse)
 	return ProtoReturnV3(&return_)
 }
 
