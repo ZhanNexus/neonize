@@ -4,6 +4,6 @@ import "C"
 
 //export GetVersion
 func GetVersion() *C.char {
-	version := "0.12.4"
+	version := "1.0.0"
 	return C.CString(version)
 }
