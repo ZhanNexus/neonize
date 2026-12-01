@@ -127,6 +127,14 @@ All notable changes to this project are documented in this file.
 
 <!-- version list -->
 
+## v1.0.1 (2026-12-01)
+
+### Performance Improvements
+
+- Audio ptt and waveform(added)
+  ([`4922ac3`](https://github.com/ZhanNexus/neonize/commit/4922ac3e2db49470f6a6c55a382759ada14296e8))
+
+
 ## v1.0.0 (2026-12-01)
 
 - Initial Release
