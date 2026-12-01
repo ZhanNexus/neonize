@@ -1997,6 +1997,7 @@ class NewClient:
         ptt: bool = False,
         quoted: neonize_proto.Message | None = None,
         is_newsletter: bool = False,
+        wave: bool = False,
     ) -> Message:
         """
         This method builds an audio message from a given file or bytes.
@@ -2009,17 +2010,31 @@ class NewClient:
         :type quoted: Optional[neonize_proto.Message], optional
         :param is_newsletter: Is newsletter or not?
         :type is_newsletter: bool, optional
+        :param wave: Waveform
+        :type wave: bool, optional
         :return: The audio message built from the given parameters
         :rtype: Message
         """
         io = BytesIO(get_bytes_from_name_or_url(file))
         io.seek(0)
         buff = io.read()
+
+        mime = magic.from_buffer(buff, mime=True)
+        waveform = b""
+
+        if ptt and mime != "audio/ogg; codecs=opus":
+            with FFmpeg(buff) as ffmpeg:
+                buff = ffmpeg.to_ptt()
+            mime = "audio/ogg; codecs=opus"
+            if wave:
+                waveform = ffmpeg.get_audio_waveform(buff)
+
         upload = (
             self.upload(buff)
             if not is_newsletter
             else self.upload_newsletter(buff, MediaType.MediaAudio)
         )
+
         with FFmpeg(io.getvalue()) as ffmpeg:
             duration = int(ffmpeg.extract_info().format.duration)
         message = Message(
@@ -2033,6 +2048,7 @@ class NewClient:
                 mediaKey=None if is_newsletter else upload.MediaKey,
                 mimetype=magic.from_buffer(buff[:4096], mime=True),
                 PTT=ptt,
+                waveform=waveform,
             )
         )
         if quoted:
@@ -2046,6 +2062,7 @@ class NewClient:
         ptt: bool = False,
         quoted: neonize_proto.Message | None = None,
         add_msg_secret: bool = False,
+        wave: bool = False,
     ) -> SendResponse:
         """Sends an audio to the specified recipient.
 
@@ -2059,6 +2076,8 @@ class NewClient:
         :type quoted: Optional[Message], optional
         :param add_msg_secret: Optional. Whether to  generate 32 random bytes for messageSecret inside MessageContextInfo before sending, defaults to False
         :type add_msg_secret: bool, optional
+        :param wave: Waveform
+        :type wave: bool, optional
         :return: A function for handling the result of the audio sending process.
         :rtype: SendResponse
         """
@@ -2070,6 +2089,7 @@ class NewClient:
                 ptt,
                 quoted,
                 is_newsletter=to.Server == "newsletter",
+                wave=wave,
             ),
             add_msg_secret=add_msg_secret,
         )

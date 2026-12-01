@@ -470,6 +470,130 @@ class AFFmpeg:
         )
         return await asyncio.to_thread(_read_and_remove, temp)
 
+    async def to_ptt(self) -> bytes:
+        """
+        Convert input audio/video to WhatsApp-compatible PTT (voice note) format.
+        Uses libopus codec in OGG container, mono channel, 16kHz sample rate.
+        """
+        import os
+        import tempfile
+        import uuid
+
+        temp = os.path.join(tempfile.gettempdir(), f"{uuid.uuid4()}.ogg")
+
+        await self.call(
+            [
+                "ffmpeg",
+                "-y",
+                "-i",
+                self.filepath,
+                "-vn",
+                "-c:a",
+                "libopus",
+                "-ar",
+                "48000",
+                "-ac",
+                "1",
+                "-b:a",
+                "128k",
+                temp,
+            ]
+        )
+
+        with open(temp, "rb") as file:
+            buf = file.read()
+        os.remove(temp)
+        return buf
+
+    async def get_audio_waveform(self, logger=None) -> bytes:
+        """
+        Generate a 64-byte waveform summary from the file referenced by self.filepath.
+        """
+        import io
+        import struct
+        import wave
+
+        try:
+            with open(self.filepath, "rb") as f:
+                audio_bytes = f.read()
+
+            samples = None
+
+            try:
+                audio_stream = io.BytesIO(audio_bytes)
+                with wave.open(audio_stream, "rb") as wav_file:
+                    frames = wav_file.readframes(wav_file.getnframes())
+                    sample_width = wav_file.getsampwidth()
+                    num_channels = wav_file.getnchannels()
+
+                    if sample_width == 1:
+                        samples = [s - 128 for s in struct.unpack(f"{len(frames)}B", frames)]
+                    elif sample_width == 2:
+                        samples = struct.unpack(f"{len(frames) // 2}h", frames)
+                    elif sample_width == 4:
+                        samples = struct.unpack(f"{len(frames) // 4}i", frames)
+                    else:
+                        raise ValueError(f"Unsupported sample width: {sample_width}")
+
+                    if num_channels == 2:
+                        samples = samples[::2]
+
+            except (wave.Error, EOFError, ValueError):
+                # fallback: decode to s16le mono 22050 with ffmpeg
+                ff = await asyncio.create_subprocess_exec(
+                    "ffmpeg",
+                    "-i",
+                    self.filepath,
+                    "-f",
+                    "s16le",
+                    "-acodec",
+                    "pcm_s16le",
+                    "-ac",
+                    "1",
+                    "-ar",
+                    "22050",
+                    "-hide_banner",
+                    "-loglevel",
+                    "error",
+                    "pipe:1",
+                    stdin=asyncio.subprocess.DEVNULL,
+                    stdout=asyncio.subprocess.PIPE,
+                    stderr=asyncio.subprocess.PIPE,
+                )
+                stdout, stderr = await ff.communicate()
+                if ff.returncode != 0:
+                    raise RuntimeError(f"ffmpeg failed: {stderr.decode(errors='ignore')}")
+                stdout = stdout[: len(stdout) // 2 * 2]
+                samples = struct.unpack(f"{len(stdout) // 2}h", stdout)
+
+            if not samples:
+                return bytes([0] * 64)
+
+            # compute 64-point waveform
+            samples_count = 64
+            block_size = max(1, len(samples) // samples_count)
+            waveform_data = []
+            for i in range(samples_count):
+                start_idx = i * block_size
+                end_idx = min(start_idx + block_size, len(samples))
+                block = samples[start_idx:end_idx]
+                sum_squares = sum((s * s) for s in block) if block else 0
+                rms = (sum_squares / len(block)) ** 0.5 if block else 0
+                waveform_data.append(rms)
+
+            max_val = max(waveform_data) if waveform_data else 1
+            if max_val > 0:
+                normalized_data = [min(1.0, (val / max_val) ** 0.7) for val in waveform_data]
+            else:
+                normalized_data = [0] * len(waveform_data)
+
+            return bytes(int(100 * n) for n in normalized_data)
+
+        except Exception as e:
+            if logger:
+                logger.debug(f"Waveform generation failed: {e}")
+            return bytes([0] * 64)
+
     async def extract_thumbnail(
         self,
         format: ImageFormat = ImageFormat.JPG,
@@ -810,6 +934,121 @@ class FFmpeg:
             ]
         )
         return _read_and_remove(temp)
+
+    def to_ptt(self) -> bytes:
+        """
+        Converts the input file to a PTT (Push-to-Talk) audio format (AMR-NB).
+        This is commonly used for voice messages in WhatsApp and other platforms.
+        """
+        temp = tempfile.gettempdir() + "/" + uuid.uuid4().__str__() + ".opus"
+        self.call(
+            [
+                "ffmpeg",
+                "-y",
+                "-i",
+                self.filepath,
+                "-vn",
+                "-c:a",
+                "libopus",
+                "-ar",
+                "48000",
+                "-ac",
+                "1",
+                "-b:a",
+                "128k",
+                temp,
+            ]
+        )
+        with open(temp, "rb") as file:
+            buf = file.read()
+        os.remove(temp)
+        return buf
+
+    def get_audio_waveform(self, logger=None) -> bytes:
+        """
+        Generate a 64-byte waveform summary from the file referenced by self.filepath.
+        """
+        import io
+        import struct
+        import wave
+
+        try:
+            with open(self.filepath, "rb") as f:
+                audio_bytes = f.read()
+
+            samples = None
+
+            try:
+                audio_stream = io.BytesIO(audio_bytes)
+                with wave.open(audio_stream, "rb") as wav_file:
+                    frames = wav_file.readframes(wav_file.getnframes())
+                    sample_width = wav_file.getsampwidth()
+                    num_channels = wav_file.getnchannels()
+
+                    if sample_width == 1:
+                        samples = [s - 128 for s in struct.unpack(f"{len(frames)}B", frames)]
+                    elif sample_width == 2:
+                        samples = struct.unpack(f"{len(frames) // 2}h", frames)
+                    elif sample_width == 4:
+                        samples = struct.unpack(f"{len(frames) // 4}i", frames)
+                    else:
+                        raise ValueError(f"Unsupported sample width: {sample_width}")
+
+                    if num_channels == 2:
+                        samples = samples[::2]
+
+            except (wave.Error, EOFError, ValueError):
+                # fallback: decode to s16le mono 22050 with ffmpeg
+                cmd = [
+                    "ffmpeg",
+                    "-i",
+                    self.filepath,
+                    "-f",
+                    "s16le",
+                    "-acodec",
+                    "pcm_s16le",
+                    "-ac",
+                    "1",
+                    "-ar",
+                    "22050",
+                    "-hide_banner",
+                    "-loglevel",
+                    "error",
+                    "pipe:1",
+                ]
+                proc = subprocess.run(
+                    cmd, stdin=subprocess.DEVNULL, capture_output=True, check=True, timeout=60
+                )
+                stdout = proc.stdout[: len(proc.stdout) // 2 * 2]
+                samples = struct.unpack(f"{len(stdout) // 2}h", stdout)
+
+            if not samples:
+                return bytes([0] * 64)
+
+            # compute 64-point waveform
+            samples_count = 64
+            block_size = max(1, len(samples) // samples_count)
+            waveform_data = []
+            for i in range(samples_count):
+                start_idx = i * block_size
+                end_idx = min(start_idx + block_size, len(samples))
+                block = samples[start_idx:end_idx]
+                sum_squares = sum((s * s) for s in block) if block else 0
+                rms = (sum_squares / len(block)) ** 0.5 if block else 0
+                waveform_data.append(rms)
+
+            max_val = max(waveform_data) if waveform_data else 1
+            if max_val > 0:
+                normalized_data = [min(1.0, (val / max_val) ** 0.7) for val in waveform_data]
+            else:
+                normalized_data = [0] * len(waveform_data)
+
+            return bytes(int(100 * n) for n in normalized_data)
+
+        except Exception as e:
+            if logger:
+                logger.debug(f"Waveform generation failed: {e}")
+            return bytes([0] * 64)
 
     def extract_thumbnail(
         self,
