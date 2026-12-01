@@ -1633,6 +1633,7 @@ class NewAClient:
             if is_avc:
                 buff = await ffmpeg.to_mp4_copy()
         if spoiler:
+
             def _blur_thumb(raw_thumb: bytes) -> bytes:
                 img = Image.open(BytesIO(raw_thumb))
                 if img.mode != "RGB":
@@ -1793,7 +1794,7 @@ class NewAClient:
             return thumb_io.getvalue(), magic.from_buffer(raw[:4096], mime=True)
 
         thumb_bytes, mime_str = await asyncio.to_thread(_build_thumb_and_mime, n_file)
-        
+
         upload = (
             await self.upload(n_file)
             if not is_newsletter
@@ -2024,6 +2025,7 @@ class NewAClient:
         ptt: bool = False,
         quoted: neonize_proto.Message | None = None,
         is_newsletter: bool = False,
+        wave: bool = False,
     ) -> Message:
         """
         This method builds an audio message from a given file or bytes.
@@ -2036,12 +2038,25 @@ class NewAClient:
         :type quoted: Optional[neonize_proto.Message], optional
         :param is_newsletter: Is newsletter or not?
         :type is_newsletter: bool, optional
+        :param waveform: Waveform
+        :type waveform: bool, optional
         :return: The audio message built from the given parameters
         :rtype: Message
         """
         io = BytesIO(await get_bytes_from_name_or_url_async(file))
         io.seek(0)
         buff = io.read()
+
+        mime = magic.from_buffer(buff[:4096], mime=True)
+        waveform = b""
+
+        if ptt and mime != "audio/ogg; codecs=opus":
+            async with AFFmpeg(buff) as ffmpeg:
+                buff = await ffmpeg.to_ptt()
+            mime = "audio/ogg; codecs=opus"
+            if wave:
+                waveform = await ffmpeg.get_audio_waveform(buff)
+
         upload = (
             await self.upload(buff)
             if not is_newsletter
@@ -2058,8 +2073,9 @@ class NewAClient:
                 fileLength=upload.FileLength,
                 fileSHA256=upload.FileSHA256,
                 mediaKey=None if is_newsletter else upload.MediaKey,
-                mimetype=magic.from_buffer(buff[:4096], mime=True),
+                mimetype=mime,
                 PTT=ptt,
+                waveform=waveform,
             )
         )
         if quoted:
