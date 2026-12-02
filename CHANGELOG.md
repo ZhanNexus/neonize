@@ -127,6 +127,14 @@ All notable changes to this project are documented in this file.
 
 <!-- version list -->
 
+## v1.1.0 (2026-12-02)
+
+### Features
+
+- Repatch contextInfo support from old-repo
+  ([`a13bc7e`](https://github.com/ZhanNexus/neonize/commit/a13bc7ebb4127f52333e38e485310326efb0d270))
+
+
 ## v1.0.2 (2026-12-01)
 
 ### Performance Improvements
