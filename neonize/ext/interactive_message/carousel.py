@@ -122,7 +122,7 @@ class CarouselMessage(CustomInteractiveMessage, InteractiveMessageBuilder):
             header=InteractiveMessage.Header(hasMediaAttachment=False),
             body=InteractiveMessage.Body(text=self._body),
             footer=InteractiveMessage.Footer(text=self._footer),
-            carouselMessage=InteractiveMessage.CarouselMessage(cards=self._cards),
+            carouselMessage=InteractiveMessage.CarouselMessage(cards=self._cards, messageVersion=1),
         )
         if self._context_info is not None:
             interactive.contextInfo.MergeFrom(self._context_info)
