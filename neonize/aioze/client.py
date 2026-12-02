@@ -761,6 +761,7 @@ class NewAClient:
         ghost_mentions: str | None = None,
         mentions_are_lids: bool = False,
         add_msg_secret: bool = False,
+        context_info: ContextInfo | None = None,
     ) -> SendResponse:
         """Send a message to the specified JID.
 
@@ -778,6 +779,8 @@ class NewAClient:
         :type mentions_are_lids: bool, optional
         :param add_msg_secret: Whether to generate 32 random bytes for messageSecret inside MessageContextInfo before sending, defaults to False
         :type add_msg_secret: bool, optional
+        :param context_info: Additional ContextInfo to merge into every ContextInfo found in the outgoing message
+        :type context_info: ContextInfo | None, optional
         :raises SendMessageError: If there was an error sending the message.
         :return: The response from the server.
         :rtype: SendResponse
@@ -801,6 +804,31 @@ class NewAClient:
                 msg = Message(extendedTextMessage=partial_msg)
         else:
             msg = message
+
+        if context_info is not None:
+
+            def merge_additional_context_info(proto_obj):
+                """Recursively merge the supplied ContextInfo into every ContextInfo field of the message."""
+                if hasattr(proto_obj, "contextInfo"):
+                    if not proto_obj.HasField("contextInfo"):
+                        proto_obj.contextInfo.MergeFrom(ContextInfo())
+                    proto_obj.contextInfo.MergeFrom(context_info)
+
+                for field, value in proto_obj.ListFields():
+                    if field.type != field.TYPE_MESSAGE:
+                        continue
+                    is_repeated = getattr(field, "is_repeated", None)
+                    if is_repeated is None:
+                        is_repeated = field.label == field.LABEL_REPEATED
+                    if is_repeated:
+                        for item in value:
+                            if hasattr(item, "ListFields"):
+                                merge_additional_context_info(item)
+                    elif hasattr(value, "ListFields"):
+                        merge_additional_context_info(value)
+
+            merge_additional_context_info(msg)
+
         if add_msg_secret:
             # optionally patch message with messageSecret to allow reactions and replies to messages sent to community announcements
             # see:
@@ -1297,6 +1325,7 @@ class NewAClient:
         compression_level: int = 4,
         passthrough: bool = False,
         add_msg_secret: bool = False,
+        context_info: ContextInfo | None = None,
     ) -> SendResponse:
         """
         Send a sticker to a specific JID.
@@ -1325,6 +1354,8 @@ class NewAClient:
         :type passthrough: bool, optional
         :param add_msg_secret: Whether to generate 32 random bytes for messageSecret inside MessageContextInfo before sending, defaults to False
         :type add_msg_secret: bool, optional
+        :param context_info: Additional ContextInfo to merge into every ContextInfo found in the outgoing message
+        :type context_info: ContextInfo | None, optional
         :return: The response from the send message function.
         :rtype: SendResponse
         """
@@ -1344,6 +1375,7 @@ class NewAClient:
                 is_newsletter=to.Server == "newsletter",
             ),
             add_msg_secret=add_msg_secret,
+            context_info=context_info,
         )
 
     async def _process_single_pack(
@@ -1521,6 +1553,7 @@ class NewAClient:
         compression_level: int = 4,
         passthrough: bool = False,
         add_msg_secret: bool = False,
+        context_info: ContextInfo | None = None,
     ) -> list[SendResponse]:
         """
         Send a sticker pack to a specific JID.
@@ -1545,6 +1578,8 @@ class NewAClient:
         :type compression_level: int, optional
         :param add_msg_secret: Whether to generate 32 random bytes for messageSecret inside MessageContextInfo before sending, defaults to False
         :type add_msg_secret: bool, optional
+        :param context_info: Additional ContextInfo to merge into every ContextInfo found in the outgoing message
+        :type context_info: ContextInfo | None, optional
         :return: A list of response(s) from the send message function.
         :rtype: List[SendResponse]
         """
@@ -1565,6 +1600,7 @@ class NewAClient:
                 to,
                 msg,
                 add_msg_secret=add_msg_secret,
+                context_info=context_info,
             )
             responses.append(response)
         return responses
@@ -1698,6 +1734,7 @@ class NewAClient:
         mentions_are_lids: bool = False,
         skip_sidecar: bool = False,
         add_msg_secret: bool = False,
+        context_info: ContextInfo | None = None,
     ) -> SendResponse:
         """Sends a video to the specified recipient.
 
@@ -1721,6 +1758,8 @@ class NewAClient:
         :type ghost_mentions: str, optional
         :param add_msg_secret: Optional. Whether to generate 32 random bytes for messageSecret inside MessageContextInfo before sending, defaults to False
         :type add_msg_secret: bool, optional
+        :param context_info: Additional ContextInfo to merge into every ContextInfo found in the outgoing message
+        :type context_info: ContextInfo | None, optional
         :return: A function for handling the result of the video sending process.
         :rtype: SendResponse
         """
@@ -1740,6 +1779,7 @@ class NewAClient:
                 is_newsletter=to.Server == "newsletter",
             ),
             add_msg_secret=add_msg_secret,
+            context_info=context_info,
         )
 
     async def build_image_message(
@@ -1838,6 +1878,7 @@ class NewAClient:
         ghost_mentions: str | None = None,
         mentions_are_lids: bool = False,
         add_msg_secret: bool = False,
+        context_info: ContextInfo | None = None,
     ) -> SendResponse:
         """Sends an image to the specified recipient.
 
@@ -1861,6 +1902,8 @@ class NewAClient:
         :type add_msg_secret: bool, optional
         :param is_newsletter: Is newsletter or not?
         :type is_newsletter: bool, optional
+        :param context_info: Additional ContextInfo to merge into every ContextInfo found in the outgoing message
+        :type context_info: ContextInfo | None, optional
         :return: A function for handling the result of the image sending process.
         :rtype: SendResponse
         """
@@ -1877,6 +1920,7 @@ class NewAClient:
                 is_newsletter=to.Server == "newsletter",
             ),
             add_msg_secret=add_msg_secret,
+            context_info=context_info,
         )
 
     async def build_album_content(
@@ -2090,6 +2134,7 @@ class NewAClient:
         quoted: neonize_proto.Message | None = None,
         add_msg_secret: bool = False,
         wave: bool = False,
+        context_info: ContextInfo | None = None,
     ) -> SendResponse:
         """Sends an audio to the specified recipient.
 
@@ -2105,6 +2150,8 @@ class NewAClient:
         :type add_msg_secret: bool, optional
         :param wave: Waveform
         :type wave: bool, optional
+        :param context_info: Additional ContextInfo to merge into every ContextInfo found in the outgoing message
+        :type context_info: ContextInfo | None, optional
         :return: A function for handling the result of the audio sending process.
         :rtype: SendResponse
         """
@@ -2115,6 +2162,7 @@ class NewAClient:
                 file, ptt, quoted, is_newsletter=to.Server == "newsletter", wave=wave,
             ),
             add_msg_secret=add_msg_secret,
+            context_info=context_info,
         )
 
     async def build_document_message(
@@ -2192,6 +2240,7 @@ class NewAClient:
         ghost_mentions: str | None = None,
         mentions_are_lids: bool = False,
         add_msg_secret: bool = False,
+        context_info: ContextInfo | None = None,
     ) -> SendResponse:
         """Sends a document to the specified recipient.
 
@@ -2211,6 +2260,8 @@ class NewAClient:
         :type ghost_mentions: str, optional
         :param add_msg_secret: Optional. Whether to generate 32 random bytes for messageSecret inside MessageContextInfo before sending, defaults to False
         :type add_msg_secret: bool, optional
+        :param context_info: Additional ContextInfo to merge into every ContextInfo found in the outgoing message
+        :type context_info: ContextInfo | None, optional
         :return: A function for handling the result of the document sending process.
         :rtype: SendResponse
         """
@@ -2227,6 +2278,7 @@ class NewAClient:
                 mentions_are_lids,
             ),
             add_msg_secret=add_msg_secret,
+            context_info=context_info,
         )
 
     async def send_contact(
