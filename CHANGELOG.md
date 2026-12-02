@@ -127,6 +127,14 @@ All notable changes to this project are documented in this file.
 
 <!-- version list -->
 
+## v1.1.1 (2026-12-02)
+
+### Bug Fixes
+
+- Carousel didn't appear
+  ([`9bd56bd`](https://github.com/ZhanNexus/neonize/commit/9bd56bd747dda7306970e9e897c1e4d53046dfb2))
+
+
 ## v1.1.0 (2026-12-02)
 
 ### Features
