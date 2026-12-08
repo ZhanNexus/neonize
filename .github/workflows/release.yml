@@ -176,16 +176,27 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ needs.release-version.outputs.tag }}
           fetch-depth: 0
           fetch-tags: true
-      - uses: dorny/paths-filter@v3
+      - name: Detect goneonize changes since previous release
         id: filter
-        with:
-          base: ${{ needs.release-version.outputs.previous_tag }}
-          filters: |
-            goneonize:
-              - 'goneonize/**'
-              - '!goneonize/version.go'
+        env:
+          PREV: ${{ needs.release-version.outputs.previous_tag }}
+        run: |
+          git fetch --tags --force origin
+          if [ -z "$PREV" ] || ! git rev-parse -q --verify "refs/tags/${PREV}^{commit}" > /dev/null; then
+            echo "Previous tag '$PREV' not found - assuming goneonize changed."
+            echo "goneonize=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "Changed files in goneonize/ since $PREV (version.go ignored):"
+          git diff --name-only "$PREV" HEAD -- goneonize ':(exclude)goneonize/version.go' | tee /tmp/changed.txt
+          if [ -s /tmp/changed.txt ]; then
+            echo "goneonize=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "goneonize=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Decide whether to rebuild shared libraries
         id: decide
         env:
@@ -214,8 +225,8 @@ jobs:
       - name: Install Protoc
         uses: arduino/setup-protoc@v3
         with:
-          version: "36.0"
-          repo-token: ${{ secrets.PAT }}
+          version: "34.1"
+          repo-token: ${{ env.GH_TOKEN }}
       - name: Install protoc-gen-go
         run: go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.12
       - name: install deps
@@ -291,8 +302,8 @@ jobs:
       - name: Install Protoc
         uses: arduino/setup-protoc@v3
         with:
-          version: "36.0"
-          repo-token: ${{ secrets.PAT }}
+          version: "34.1"
+          repo-token: ${{ env.GH_TOKEN }}
       - name: Install protoc-gen-go
         run: go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.12
       - name: install deps
@@ -369,8 +380,8 @@ jobs:
       - name: Install Protoc
         uses: arduino/setup-protoc@v3
         with:
-          version: "36.0"
-          repo-token: ${{ secrets.PAT }}
+          version: "34.1"
+          repo-token: ${{ env.GH_TOKEN }}
       - name: Install protoc-gen-go
         run: go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.12
       - name: install deps
@@ -456,8 +467,8 @@ jobs:
       - name: Install Protoc
         uses: arduino/setup-protoc@v3
         with:
-          version: "36.0"
-          repo-token: ${{ secrets.PAT }}
+          version: "34.1"
+          repo-token: ${{ env.GH_TOKEN }}
       - name: Install protoc-gen-go
         run: go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.12
       - name: install deps
