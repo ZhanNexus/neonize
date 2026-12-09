@@ -127,6 +127,9 @@ All notable changes to this project are documented in this file.
 
 <!-- version list -->
 
+## v1.2.1 (2026-12-09)
+
+
 ## v1.2.0 (2026-12-09)
 
 ### Bug Fixes
