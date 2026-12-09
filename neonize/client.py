@@ -1167,6 +1167,7 @@ class NewClient:
         compression_level: int = 4,
         passthrough: bool = False,
         is_newsletter: bool = False,
+        audio: str | bytes | None = None,
     ) -> Message:
         """
         This function builds a sticker message from a given image or video file.
@@ -1195,10 +1196,13 @@ class NewClient:
         :type passthrough: bool, optional
         :param is_newsletter: Is newsletter or not?
         :type is_newsletter: bool, optional
+        :param audio: Audio file to make sticker with audio message.
+        :type audio: str, bytes, optional
         :return: The constructed sticker message
         :rtype: Message
         """
         sticker = get_bytes_from_name_or_url(file)
+        audio_file = get_bytes_from_name_or_url(audio)
         animated = is_webm = is_webp = is_image = saved_exif = False
         mime = magic.from_buffer(sticker[:4096], mime=True)
         if mime == "image/webp":
@@ -1273,6 +1277,10 @@ class NewClient:
                 isAnimated=animated,
             )
         )
+        if audio:
+            amsg = self.build_audio_message(audio_file, ptt=True)
+            message.stickerMessage.audioMessage.MergerFrom(amsg.audioMessage)
+
         if quoted:
             message.stickerMessage.contextInfo.MergeFrom(self._make_quoted_message(quoted))
         return message
@@ -1292,6 +1300,7 @@ class NewClient:
         passthrough: bool = False,
         add_msg_secret: bool = False,
         context_info: ContextInfo | None = None,
+        audio: str | bytes | None = None,
     ) -> SendResponse:
         """
         Send a sticker to a specific JID.
@@ -1322,6 +1331,8 @@ class NewClient:
         :type add_msg_secret: bool, optional
         :param context_info: Additional ContextInfo to merge into every ContextInfo found in the outgoing message
         :type context_info: ContextInfo | None, optional
+        :param audio: Audio file to make sticker with audio message.
+        :type audio: str, bytes, optional
         :return: The response from the send message function.
         :rtype: SendResponse
         """
@@ -1339,6 +1350,7 @@ class NewClient:
                 compression_level,
                 passthrough,
                 is_newsletter=to.Server == "newsletter",
+                audio=audio,
             ),
             add_msg_secret=add_msg_secret,
             context_info=context_info,

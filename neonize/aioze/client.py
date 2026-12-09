@@ -1174,6 +1174,7 @@ class NewAClient:
         compression_level: int = 4,
         passthrough: bool = False,
         is_newsletter: bool = False,
+        audio: str | bytes | None = None,
     ) -> Message:
         """
         This function builds a sticker message from a given image or video file.
@@ -1202,10 +1203,13 @@ class NewAClient:
         :type passthrough: bool, optional
         :param is_newsletter: Is newsletter or not?
         :type is_newsletter: bool, optional
+        :param audio: Audio file to make sticker with audio message.
+        :type audio: str, bytes, optional
         :return: The constructed sticker message
         :rtype: Message
         """
         sticker = await get_bytes_from_name_or_url_async(file)
+        audio_file = await get_bytes_from_name_or_url_async(audio)
 
         def _inspect_sticker(data: bytes) -> tuple[bool, bool, bool, bool, bool]:
             _animated = _is_webm = _is_webp = _is_image = _anim_gif = False
@@ -1307,6 +1311,10 @@ class NewAClient:
                 isAnimated=animated,
             )
         )
+        if audio:
+            amsg = await self.build_audio_message(audio_file, ptt=True)
+            message.stickerMessage.audioMessage.MergeFrom(amsg.audioMessage)
+
         if quoted:
             message.stickerMessage.contextInfo.MergeFrom(self._make_quoted_message(quoted))
         return message
@@ -1326,6 +1334,7 @@ class NewAClient:
         passthrough: bool = False,
         add_msg_secret: bool = False,
         context_info: ContextInfo | None = None,
+        audio: str | bytes | None = None,
     ) -> SendResponse:
         """
         Send a sticker to a specific JID.
@@ -1357,6 +1366,8 @@ class NewAClient:
         :param context_info: Additional ContextInfo to merge into every ContextInfo found in the outgoing message
         :type context_info: ContextInfo | None, optional
         :return: The response from the send message function.
+        :param audio: Audio file to make sticker with audio message.
+        :type audio: str, bytes, optional
         :rtype: SendResponse
         """
         return await self.send_message(
@@ -1373,6 +1384,7 @@ class NewAClient:
                 compression_level,
                 passthrough,
                 is_newsletter=to.Server == "newsletter",
+                audio=audio,
             ),
             add_msg_secret=add_msg_secret,
             context_info=context_info,
@@ -2159,7 +2171,11 @@ class NewAClient:
         return await self.send_message(
             to,
             await self.build_audio_message(
-                file, ptt, quoted, is_newsletter=to.Server == "newsletter", wave=wave,
+                file,
+                ptt,
+                quoted,
+                is_newsletter=to.Server == "newsletter",
+                wave=wave,
             ),
             add_msg_secret=add_msg_secret,
             context_info=context_info,
