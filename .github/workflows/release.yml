@@ -176,27 +176,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.release-version.outputs.tag }}
           fetch-depth: 0
           fetch-tags: true
-      - name: Detect goneonize changes since previous release
+      - uses: dorny/paths-filter@v3
         id: filter
-        env:
-          PREV: ${{ needs.release-version.outputs.previous_tag }}
-        run: |
-          git fetch --tags --force origin
-          if [ -z "$PREV" ] || ! git rev-parse -q --verify "refs/tags/${PREV}^{commit}" > /dev/null; then
-            echo "Previous tag '$PREV' not found - assuming goneonize changed."
-            echo "goneonize=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          echo "Changed files in goneonize/ since $PREV (version.go ignored):"
-          git diff --name-only "$PREV" HEAD -- goneonize ':(exclude)goneonize/version.go' | tee /tmp/changed.txt
-          if [ -s /tmp/changed.txt ]; then
-            echo "goneonize=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "goneonize=false" >> "$GITHUB_OUTPUT"
-          fi
+        with:
+          base: ${{ needs.release-version.outputs.previous_tag }}
+          filters: |
+            goneonize:
+              - 'goneonize/**'
+              - '!goneonize/version.go'
       - name: Decide whether to rebuild shared libraries
         id: decide
         env:
