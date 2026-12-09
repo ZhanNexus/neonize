@@ -127,6 +127,24 @@ All notable changes to this project are documented in this file.
 
 <!-- version list -->
 
+## v1.2.0 (2026-12-09)
+
+### Bug Fixes
+
+- Carousel didn't appear
+  ([`9bd56bd`](https://github.com/ZhanNexus/neonize/commit/9bd56bd747dda7306970e9e897c1e4d53046dfb2))
+
+### Features
+
+- Add support for sticker audio
+  ([`7cf8c37`](https://github.com/ZhanNexus/neonize/commit/7cf8c37ab4a96673aca0fcfdf8f77b06a74ed639))
+
+### Performance Improvements
+
+- **release**: Update for detection
+  ([`9fcecb9`](https://github.com/ZhanNexus/neonize/commit/9fcecb95339738f657ac405220cebf95ccc582ae))
+
+
 ## v1.1.1 (2026-12-02)
 
 ### Bug Fixes

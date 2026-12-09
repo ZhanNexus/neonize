@@ -4,5 +4,5 @@ from .utils.ffmpeg import FFmpeg
 from .utils.iofile import TemporaryFile
 from .utils.message import extract_text
 
-__version__ = "1.1.1"
+__version__ = "1.2.0"
 __all__ = ("Event", "FFmpeg", "NewClient", "TemporaryFile", "extract_text")
